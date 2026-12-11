@@ -1,0 +1,30 @@
+name: Verify Lean
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Build, check axioms, and replay proofs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      LEAN_NUM_THREADS: '2'
+      MATHLIB_NO_CACHE_ON_UPDATE: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install the pinned Lean toolchain
+        uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1
+        with:
+          auto-config: 'false'
+          build: 'false'
+          use-github-cache: 'false'
+          use-mathlib-cache: 'false'
+      - name: Fetch the pinned mathlib dependencies
+        run: bash verification/cache.sh
+      - name: Build the formalization
+        run: lake build EulerBlowup
+      - name: Check the theorem statement and project axioms
+        run: lake env lean verification/Check.lean
+      - name: Replay the project proofs in the Lean kernel
+        run: lake env leanchecker -v EulerBlowup
